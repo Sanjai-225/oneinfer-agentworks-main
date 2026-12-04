@@ -1,0 +1,264 @@
+# AgentWorks on the OneInfer k3s cluster (the one oneinfer-enterprise-be runs on).
+# Rendered and applied by k8s/deploy.sh; do not kubectl apply this file directly.
+# Placeholders: __NAMESPACE__ __ENVIRONMENT__ __HOST__ __BACKEND_IMAGE__ __FRONTEND_IMAGE__
+#               __ONEINFER_API_BASE_URL__ __ONEINFER_APIS__ __CONSOLE_ORIGINS__ __CONSOLE_ORIGIN_REGEX__
+#
+# Secrets (created once by k8s/deploy.sh, never committed):
+#   agentworks-postgres      username, password             -> Postgres and the backend's DATABASE_URL
+#   agentworks-postgres-tls  tls.crt, tls.key (self-signed) -> Postgres TLS; APP_ENV=production requires it
+#   agentworks-backend       JWT_SECRET, CREDENTIALS_ENCRYPTION_KEY, optional GEMINI_API_KEY
+#
+# Routing matches deploy/Caddyfile: /api/* -> backend, everything else -> frontend. The frontend also serves
+# /widget/agentworks.js, the <agentworks-app> element the OneInfer console shows at /console/agentworks.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentworks-postgres
+  namespace: __NAMESPACE__
+  labels: {app: agentworks-postgres, environment: __ENVIRONMENT__}
+spec:
+  clusterIP: None
+  ports:
+  - {name: postgres, port: 5432, targetPort: 5432}
+  selector: {app: agentworks-postgres}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: agentworks-postgres
+  namespace: __NAMESPACE__
+  labels: {app: agentworks-postgres, environment: __ENVIRONMENT__}
+spec:
+  serviceName: agentworks-postgres
+  replicas: 1
+  selector:
+    matchLabels: {app: agentworks-postgres}
+  template:
+    metadata:
+      labels: {app: agentworks-postgres, environment: __ENVIRONMENT__}
+    spec:
+      # Same database node as oneinfer-enterprise-mongodb.
+      nodeSelector:
+        node-type: database
+      tolerations:
+      - {key: database, operator: Equal, value: "true", effect: NoSchedule}
+      securityContext:
+        # Group of the postgres user: the mounted key file is root:999 0640, which Postgres accepts.
+        fsGroup: 999
+      containers:
+      - name: postgres
+        image: postgres:17-bookworm
+        imagePullPolicy: IfNotPresent
+        args:
+        - -c
+        - ssl=on
+        - -c
+        - ssl_cert_file=/etc/postgres-tls/tls.crt
+        - -c
+        - ssl_key_file=/etc/postgres-tls/tls.key
+        ports:
+        - {name: postgres, containerPort: 5432}
+        env:
+        - name: POSTGRES_DB
+          value: agentworks
+        - name: POSTGRES_USER
+          valueFrom: {secretKeyRef: {name: agentworks-postgres, key: username}}
+        - name: POSTGRES_PASSWORD
+          valueFrom: {secretKeyRef: {name: agentworks-postgres, key: password}}
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {cpu: "1", memory: 1Gi}
+        volumeMounts:
+        - {name: data, mountPath: /var/lib/postgresql/data}
+        - {name: tls, mountPath: /etc/postgres-tls, readOnly: true}
+        readinessProbe:
+          exec: {command: [sh, -c, 'pg_isready -U "$POSTGRES_USER" -d agentworks -h 127.0.0.1']}
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          exec: {command: [sh, -c, 'pg_isready -U "$POSTGRES_USER" -d agentworks -h 127.0.0.1']}
+          initialDelaySeconds: 30
+          periodSeconds: 20
+          failureThreshold: 5
+      volumes:
+      - name: tls
+        secret: {secretName: agentworks-postgres-tls, defaultMode: 0640}
+  volumeClaimTemplates:
+  - metadata: {name: data}
+    spec:
+      accessModes: [ReadWriteOnce]
+      resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentworks-backend
+  namespace: __NAMESPACE__
+  labels: {app: agentworks-backend}
+spec:
+  type: ClusterIP
+  ports:
+  - {name: http, port: 8000, targetPort: 8000}
+  selector: {app: agentworks-backend}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentworks-backend
+  namespace: __NAMESPACE__
+  labels: {app: agentworks-backend, environment: __ENVIRONMENT__}
+spec:
+  # Exactly one: executions run as in-process asyncio tasks (backend/Dockerfile). Recreate, never two at once.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: agentworks-backend}
+  template:
+    metadata:
+      labels: {app: agentworks-backend, environment: __ENVIRONMENT__}
+    spec:
+      imagePullSecrets:
+      - name: ghcr-login
+      initContainers:
+      # The compose file's one-off migrate job: brings the schema up to date (additive only), then exits.
+      - name: migrate
+        image: __BACKEND_IMAGE__
+        imagePullPolicy: Always
+        command: [python, scripts/deploy_migrations.py, --apply, --yes]
+        envFrom: &backendEnvFrom
+        - secretRef: {name: agentworks-backend}
+        env: &backendEnv
+        - {name: APP_ENV, value: production}
+        - {name: DB_AUTO_MIGRATE, value: "false"}
+        - name: PG_USER
+          valueFrom: {secretKeyRef: {name: agentworks-postgres, key: username}}
+        - name: PG_PASSWORD
+          valueFrom: {secretKeyRef: {name: agentworks-postgres, key: password}}
+        - name: DATABASE_URL
+          value: postgresql://$(PG_USER):$(PG_PASSWORD)@agentworks-postgres:5432/agentworks?sslmode=require
+        - {name: PUBLIC_APP_URL, value: "https://__HOST__"}
+        - {name: PUBLIC_BASE_URL, value: "https://__HOST__"}
+        # The site itself and the OneInfer console, whose <agentworks-app> calls this API directly.
+        - {name: CORS_ORIGINS, value: "https://__HOST__,__CONSOLE_ORIGINS__"}
+        - {name: CORS_ORIGIN_REGEX, value: "__CONSOLE_ORIGIN_REGEX__"}
+        - {name: HTTP_ALLOW_PRIVATE_NETWORKS, value: "false"}
+        # OneInfer console sign-in (POST /api/auth/oneinfer) checks console tokens with this API.
+        - {name: ONEINFER_API_BASE_URL, value: "__ONEINFER_API_BASE_URL__"}
+        # Other consoles (issuer=url): the oneinfer.ai console's sessions are checked with api.oneinfer.ai.
+        - {name: ONEINFER_APIS, value: "__ONEINFER_APIS__"}
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {cpu: 500m, memory: 512Mi}
+      containers:
+      - name: backend
+        image: __BACKEND_IMAGE__
+        imagePullPolicy: Always
+        ports:
+        - {name: http, containerPort: 8000}
+        envFrom: *backendEnvFrom
+        env: *backendEnv
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {cpu: "1", memory: 1Gi}
+        volumeMounts:
+        - {name: data, mountPath: /app/data}
+        readinessProbe:
+          httpGet: {path: /health, port: 8000}
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          httpGet: {path: /health, port: 8000}
+          initialDelaySeconds: 30
+          periodSeconds: 20
+          failureThreshold: 5
+      volumes:
+      - name: data
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentworks-frontend
+  namespace: __NAMESPACE__
+  labels: {app: agentworks-frontend}
+spec:
+  type: ClusterIP
+  ports:
+  - {name: http, port: 3000, targetPort: 3000}
+  selector: {app: agentworks-frontend}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentworks-frontend
+  namespace: __NAMESPACE__
+  labels: {app: agentworks-frontend, environment: __ENVIRONMENT__}
+spec:
+  replicas: 1
+  strategy:
+    # Worker nodes have little spare memory for a surge pod (same as oneinfer-enterprise).
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
+    type: RollingUpdate
+  selector:
+    matchLabels: {app: agentworks-frontend}
+  template:
+    metadata:
+      labels: {app: agentworks-frontend, environment: __ENVIRONMENT__}
+    spec:
+      imagePullSecrets:
+      - name: ghcr-login
+      containers:
+      - name: frontend
+        image: __FRONTEND_IMAGE__
+        imagePullPolicy: Always
+        ports:
+        - {name: http, containerPort: 3000}
+        env:
+        # Server-side /api proxy target, read at container start.
+        - {name: BACKEND_URL, value: "http://agentworks-backend:8000"}
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {cpu: 500m, memory: 512Mi}
+        readinessProbe:
+          httpGet: {path: /health, port: 3000}
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          httpGet: {path: /health, port: 3000}
+          initialDelaySeconds: 30
+          periodSeconds: 20
+          failureThreshold: 5
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agentworks-ingress
+  namespace: __NAMESPACE__
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    kubernetes.io/tls-acme: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: 25m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: __HOST__
+    http:
+      paths:
+      - path: /api
+        pathType: Prefix
+        backend:
+          service: {name: agentworks-backend, port: {number: 8000}}
+      - path: /
+        pathType: Prefix
+        backend:
+          service: {name: agentworks-frontend, port: {number: 3000}}
+  tls:
+  - hosts: [__HOST__]
+    secretName: agentworks-__ENVIRONMENT__-tls

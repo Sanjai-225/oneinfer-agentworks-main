@@ -1,0 +1,96 @@
+import type { ExecutionDetail, NodeDefinition, WorkflowDefinition } from '@/types/workflow';
+
+export const demoDefinition: WorkflowDefinition = {
+  schema_version: 2,
+  workflow_id: 'wf_1',
+  workflow_name: 'Demo',
+  description: 'desc',
+  nodes: [
+    { id: 'trigger', type: 'manual_trigger', operation: 'core.manual_trigger', label: 'Start', config: {}, inputs: {}, on_error: 'fail', ui: { position: { x: 0, y: 0 } } },
+    {
+      id: 'check',
+      type: 'condition',
+      operation: 'core.if',
+      label: 'Check',
+      config: { conditions: { combinator: 'all', rules: [{ left: '{{trigger.amount}}', operator: 'gt', right: 100 }] } },
+      inputs: {},
+      on_error: 'fail',
+      retry: { max_attempts: 2, backoff_seconds: 1, backoff_multiplier: 2, max_backoff_seconds: 30 },
+      ui: { position: { x: 300, y: 0 } },
+    },
+    { id: 'http', type: 'api_call', operation: 'http.request', label: 'Call', config: { url: 'https://x' }, inputs: {}, on_error: 'fail', ui: { position: { x: 600, y: -80 } } },
+    { id: 'end', type: 'end', operation: 'core.end', label: 'End', config: {}, inputs: {}, on_error: 'fail', ui: { position: { x: 600, y: 80 } } },
+  ],
+  edges: [
+    { id: 'e1', source: 'trigger', target: 'check', source_port: 'main', target_port: 'main', label: null },
+    { id: 'e2', source: 'check', target: 'http', source_port: 'true', target_port: 'main', label: null },
+    { id: 'e3', source: 'check', target: 'end', source_port: 'false', target_port: 'main', label: null },
+  ],
+  start_nodes: [],
+  end_nodes: [],
+};
+
+export function definition(partial: Partial<NodeDefinition> & { operation_id: string }): NodeDefinition {
+  return {
+    node_type: partial.operation_id,
+    label: partial.operation_id,
+    category: 'logic_flow',
+    description: '',
+    inputs: [],
+    outputs: [],
+    default_config: {},
+    compatible_tools: [],
+    tags: [],
+    version: 1,
+    executable: true,
+    status: 'ready',
+    aliases: [],
+    is_trigger: false,
+    ports_in: ['main'],
+    ports_out: ['main'],
+    ui_fields: [],
+    config_schema: {},
+    output_schema: {},
+    credentials: [],
+    side_effects: false,
+    idempotent: true,
+    default_retry: { max_attempts: 1, backoff_seconds: 1, backoff_multiplier: 2, max_backoff_seconds: 30 },
+    default_timeout_seconds: 60,
+    ...partial,
+  };
+}
+
+export function execution(status: ExecutionDetail['status'], nodes: Partial<ExecutionDetail['nodes'][number]>[] = []): ExecutionDetail {
+  return {
+    id: 'exe_1',
+    workflow_id: 'wf_1',
+    status,
+    trigger_type: 'manual',
+    created_at: null,
+    started_at: null,
+    finished_at: null,
+    duration_ms: null,
+    error: null,
+    correlation_id: 'corr',
+    input: {},
+    output: null,
+    logs: [],
+    nodes: nodes.map((n, i) => ({
+      node_id: `n${i}`,
+      operation: 'core.set',
+      label: `Node ${i}`,
+      position: i,
+      status: 'pending',
+      attempts: 0,
+      inputs: null,
+      output: null,
+      error: null,
+      route: null,
+      metadata: null,
+      started_at: null,
+      finished_at: null,
+      duration_ms: null,
+      ...n,
+    })),
+  };
+}

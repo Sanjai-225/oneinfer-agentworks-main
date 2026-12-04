@@ -1,0 +1,12 @@
+# Packages available to Code node (user) Python, besides the standard library.
+# Keep runner/server.py PACKAGES and backend/app/executors/code.py (ModuleNotFoundError hint) in sync.
+numpy==2.2.6
+pandas==2.2.3
+python-dateutil==2.9.0.post0
+pytz==2025.2
+pydantic==2.11.7
+beautifulsoup4==4.13.4
+lxml==5.4.0
+PyYAML==6.0.2
+openpyxl==3.1.5
+Jinja2==3.1.6

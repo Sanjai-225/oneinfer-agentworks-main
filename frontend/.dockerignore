@@ -1,0 +1,10 @@
+# .env.local must never reach the build: Next.js would inline its NEXT_PUBLIC_* values into the bundle.
+.env
+.env.*
+node_modules/
+.next/
+coverage/
+tests/
+*.tsbuildinfo
+Dockerfile
+.dockerignore

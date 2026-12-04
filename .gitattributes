@@ -1,0 +1,6 @@
+# Docker files run inside Linux containers: keep LF line endings on every checkout (Windows included).
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+docker-compose.yml text eol=lf
+deploy/* text eol=lf
+*.env.docker.example text eol=lf

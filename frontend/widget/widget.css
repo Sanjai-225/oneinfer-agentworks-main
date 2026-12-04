@@ -1,0 +1,14 @@
+/* Stylesheet of <agentworks-app> (widget/index.tsx), placed inside its shadow root. */
+@import '@xyflow/react/dist/style.css';
+@import '../app/globals.css';
+
+:host {
+  display: block;
+  height: 100%;
+}
+
+/* Fills the element; globals.css's page background (body) applies here after scopeCss. */
+.aw-theme {
+  height: 100%;
+  background-attachment: scroll;
+}

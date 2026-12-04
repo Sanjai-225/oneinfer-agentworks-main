@@ -1,0 +1,17 @@
+# HTTPS for AgentWorks on one domain (docker compose --profile https up -d).
+# Caddy obtains and renews the certificate automatically.
+#   /api/*  -> backend (all API, webhook and public form endpoints live under /api)
+#   rest    -> frontend
+# Then set in backend/.env.docker:  APP_ENV=production, PUBLIC_APP_URL / PUBLIC_BASE_URL / CORS_ORIGINS =
+# https://<APP_DOMAIN>.
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

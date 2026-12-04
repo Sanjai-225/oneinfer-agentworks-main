@@ -1,0 +1,134 @@
+# AgentWorks: one command, two app containers, each with its own env file.
+#
+#   docker compose up -d --build                  # start (http://localhost:3000)
+#   (also builds the Code node sandbox "code-runner" and the start/stop-only "docker-proxy"; see
+#    docs/PRODUCTION_DEPLOYMENT.md "Code node")
+#   docker compose --profile https up -d --build  # also start Caddy for HTTPS on a real domain
+#   docker compose logs -f backend                # follow logs
+#   docker compose down                           # stop (data in Supabase / volumes is kept)
+#
+# Env files (git-ignored, never copied into images; create them from the .env.docker.example templates):
+#   backend/.env.docker   secrets, Supabase DATABASE_URL, public URLs   -> backend + migrate
+#   frontend/.env.docker  BACKEND_URL only, no secrets                   -> frontend
+#   deploy/caddy.env      APP_DOMAIN                                     -> caddy (https profile only)
+name: agentworks
+
+x-backend-build: &backend-build
+  context: ./backend
+
+services:
+  # One-off job: brings the database schema up to date, then exits. The backend starts only if it succeeded.
+  # Destructive migrations (drop/rename/delete) are refused; see docs/PRODUCTION_DEPLOYMENT.md.
+  migrate:
+    build: *backend-build
+    image: agentworks-backend:latest
+    env_file: ./backend/.env.docker
+    command: ["python", "scripts/deploy_migrations.py", "--apply", "--yes"]
+    volumes:
+      - backend-data:/app/data
+    restart: "no"
+
+  backend:
+    build: *backend-build
+    image: agentworks-backend:latest
+    env_file: ./backend/.env.docker
+    environment:
+      # Migrations are the migrate job's responsibility; the backend only verifies the schema is current.
+      DB_AUTO_MIGRATE: "false"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend-data:/app/data
+    # default: frontend + internet; sandbox: reaches the code runner; docker-control: reaches the Docker proxy.
+    networks: [default, sandbox, docker-control]
+    restart: unless-stopped
+
+  # Code node sandbox: runs users' Python. No env file (no secrets), no internet (internal network only),
+  # read-only filesystem, every capability dropped except SETUID/SETGID (to start each run as its own
+  # unprivileged user), no-new-privileges, CPU / memory / process limits. It runs only while Code nodes do:
+  # `up` creates it, the backend stops it at its first idle check, starts it when a Code node runs and stops it
+  # again after CODE_RUNNER_IDLE_MINUTES without Code node runs.
+  code-runner:
+    build:
+      context: ./code-runner
+    image: agentworks-code-runner:latest
+    container_name: agentworks-code-runner
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    environment:
+      RUNNER_MAX_CONCURRENCY: "2"
+      RUNNER_MEMORY_MB: "512"
+      RUNNER_MAX_TIMEOUT_SECONDS: "120"
+    networks: [sandbox]
+    restart: unless-stopped
+
+  # Lets the backend start/stop the code runner WITHOUT giving it the Docker socket. Only
+  # POST /containers/<name>/start and /stop pass: POST=1 opens the method, but CONTAINERS stays 0, so create,
+  # exec, kill, inspect, images, volumes, networks... are all refused (403). Reachable only by the backend.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.4.1
+    environment:
+      POST: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      CONTAINERS: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [docker-control]
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    image: agentworks-frontend:latest
+    env_file: ./frontend/.env.docker
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+  # HTTPS reverse proxy, off by default. Needs a domain whose DNS points at this machine and ports 80/443 open.
+  caddy:
+    image: caddy:2.10.2
+    profiles: ["https"]
+    env_file:
+      - path: ./deploy/caddy.env
+        required: false
+    depends_on:
+      - frontend
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+networks:
+  default:
+  # No internet: only the backend and the code runner are on it.
+  sandbox:
+    internal: true
+  # Only the backend and the Docker proxy are on it.
+  docker-control:
+    internal: true
+
+volumes:
+  backend-data:   # SQLite file for the try-out mode only; unused with Supabase
+  caddy-data:     # HTTPS certificates
+  caddy-config:

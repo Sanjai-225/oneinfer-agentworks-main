@@ -1,0 +1,17 @@
+# Keep secrets, local databases and dev artefacts out of the image.
+.env
+.env.*
+*.db
+*.db-*
+*.sqlite
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+tests/
+node_modules/
+package-lock.json
+Dockerfile
+.dockerignore

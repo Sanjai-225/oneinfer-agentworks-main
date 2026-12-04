@@ -1,0 +1,465 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Theming: AgentWorks has ONE theme, light, matching the OneInfer console (white and gray surfaces, gray-200
+ * lines, the logo teal #0b7a93). Every colour is a token so components never hard-code a colour.
+ * RGB-triplet tokens (--tint, --tw-*) feed Tailwind colours that need alpha support (tailwind.config.ts).
+ */
+:root {
+  color-scheme: light;
+  --background: #ffffff;
+  --background-elevated: #ffffff;
+  --background-glow-1: transparent;
+  --background-glow-2: transparent;
+  --surface: rgba(17, 24, 39, 0.025);
+  --surface-strong: #ffffff;
+  --surface-hover: #f3f4f6;
+  --surface-sunken: #f9fafb;
+  --border: #e5e7eb;
+  --border-light: #f3f4f6;
+  --border-strong: #d1d5db;
+  --border-hover: #d1d5db;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --accent: #0b7a93;
+  --accent-strong: #086a80;
+  --accent-violet: #0b7a93;
+  --accent-light: rgba(11, 122, 147, 0.1);
+  --accent-hover: #086a80;
+  --edge: #9ca3af;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Execution status palette */
+  --st-pending: #64748b;
+  --st-running: #2563eb;
+  --st-active: #0891b2;
+  --success: #059669;
+  --danger: #e11d48;
+  --warning: #b45309;
+  --st-skipped: #94a3b8;
+  --error: var(--danger);
+  --error-light: rgba(225, 29, 72, 0.08);
+
+  /* Node category palette */
+  --cat-triggers: #d97706;
+  --cat-logic-flow: #2563eb;
+  --cat-data-operations: #0d9488;
+  --cat-ai: #7c3aed;
+  --cat-tools-utilities: #059669;
+  --cat-integrations: #0284c7;
+  --cat-human-in-the-loop: #db2777;
+  --cat-unknown: #64748b;
+
+  /* Surfaces, shadows and chrome */
+  --tint: 17 24 39; /* overlay colour for subtle fills/borders (Tailwind "tint") */
+  --glass-bg: #ffffff;
+  --hud-bg: #ffffff;
+  --header-bg: #ffffff;
+  --card-bg: #ffffff;
+  --card-bg-hover: #ffffff;
+  --node-bg: #ffffff;
+  --overlay: rgba(17, 24, 39, 0.35);
+  --inset-highlight: transparent;
+  --shadow-color: rgba(15, 23, 42, 0.16);
+  --shadow-soft: rgba(15, 23, 42, 0.08);
+  --selection: #e6f6fa;
+  --field-bg: #ffffff;
+  --field-bg-focus: #ffffff;
+  --field-border-hover: #9ca3af;
+  --scroll-thumb: rgba(17, 24, 39, 0.16);
+  --scroll-thumb-hover: rgba(17, 24, 39, 0.3);
+  --canvas-base: #f9fafb;
+  --canvas-glow-1: transparent;
+  --canvas-glow-2: transparent;
+  --canvas-dot: rgba(17, 24, 39, 0.14);
+  --minimap-mask: rgba(229, 231, 235, 0.6);
+  --edge-stroke: rgba(11, 122, 147, 0.55);
+  --edge-stroke-hover: #086a80;
+  --edge-text-bg: #ffffff;
+  --handle-bg: #ffffff;
+  --toggle-off-bg: #e5e7eb;
+  --toggle-off-border: #d1d5db;
+
+  /* Tailwind accent shades, darkened so "pale accent" text stays readable on light surfaces (RGB triplets). */
+  --tw-indigo-200: 7 90 108;
+  --tw-indigo-300: 8 106 128;
+  --tw-indigo-400: 11 122 147;
+  --tw-violet-200: 7 90 108;
+  --tw-violet-300: 8 106 128;
+  --tw-violet-400: 11 122 147;
+  --tw-rose-300: 225 29 72;
+  --tw-rose-400: 225 29 72;
+  --tw-amber-300: 180 83 9;
+  --tw-amber-400: 217 119 6;
+  --tw-emerald-300: 4 120 87;
+  --tw-emerald-400: 5 150 105;
+  --tw-cyan-300: 14 116 144;
+  --tw-cyan-400: 8 145 178;
+  --tw-indigo-500: 11 122 147;
+  --tw-indigo-600: 8 106 128;
+  --tw-violet-500: 11 122 147;
+  --tw-violet-600: 8 106 128;
+  --tw-fuchsia-500: 11 122 147;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1100px 600px at 15% -15%, var(--background-glow-1), transparent 60%),
+    radial-gradient(900px 520px at 105% 110%, var(--background-glow-2), transparent 60%),
+    var(--background);
+  background-attachment: fixed;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01', 'ss03';
+  margin: 0;
+  padding: 0;
+}
+
+::selection {
+  background: var(--selection);
+}
+
+@layer components {
+  .glass {
+    background: var(--glass-bg);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+  }
+  .glass-strong {
+    background: var(--surface-strong);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    box-shadow: 0 1px 0 0 var(--inset-highlight) inset, 0 20px 50px -12px var(--shadow-color);
+  }
+  /* Floating HUD surface (toolbar, dock, controls). */
+  .hud {
+    background: var(--hud-bg);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    box-shadow: 0 1px 0 0 var(--inset-highlight) inset, 0 24px 60px -16px var(--shadow-color);
+  }
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100;
+  }
+  /* The OneInfer console's primary button: flat logo teal, deeper on hover, pressed on click. */
+  .btn-primary {
+    @apply btn text-white;
+    background: #0b7a93;
+    border: 1px solid transparent;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #086a80;
+  }
+  .btn-primary:active:not(:disabled) {
+    background: #075a6c;
+  }
+  .btn-primary:focus-visible {
+    outline: 2px solid #0b7a93;
+    outline-offset: 2px;
+  }
+  /* Emerald "Run" call to action. */
+  .btn-run {
+    @apply btn text-white;
+    background: linear-gradient(135deg, #10b981 0%, #059669 60%, #0d9488 100%);
+    border: 1px solid rgba(110, 231, 183, 0.4);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 22px rgba(16, 185, 129, 0.35);
+  }
+  .btn-run:hover:not(:disabled) {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 32px rgba(16, 185, 129, 0.55);
+    filter: brightness(1.08);
+  }
+  .btn-ghost {
+    @apply btn;
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--surface-hover);
+    border-color: var(--border-hover);
+    color: var(--text-primary);
+  }
+  .btn-danger {
+    @apply btn;
+    color: var(--danger);
+    border: 1px solid rgba(244, 63, 94, 0.3);
+    background: var(--error-light);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(244, 63, 94, 0.18);
+    border-color: rgba(244, 63, 94, 0.5);
+  }
+  /* Borderless icon button. */
+  .btn-icon {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-150 active:scale-95;
+    color: var(--text-muted);
+  }
+  .btn-icon:hover {
+    color: var(--text-primary);
+    background: var(--surface-hover);
+  }
+  .field {
+    @apply w-full rounded-lg px-2.5 py-1.5 text-xs outline-none transition-all duration-150;
+    background: var(--field-bg);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+  }
+  .field::placeholder {
+    color: var(--text-muted);
+  }
+  .field:hover {
+    border-color: var(--field-border-hover);
+  }
+  .field:focus {
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    box-shadow: 0 0 0 3px var(--accent-light);
+    background: var(--field-bg-focus);
+  }
+  .field-mono {
+    @apply field font-mono;
+  }
+  /* While a data field is being dragged, show where it can be dropped. */
+  .af-dragging-field input.field-mono,
+  .af-dragging-field textarea.field-mono,
+  .af-dragging-field input.field:not([type='number']):not([type='checkbox']) {
+    border-style: dashed;
+    border-color: var(--accent);
+  }
+  .label {
+    @apply mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.08em];
+    color: var(--text-muted);
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide;
+  }
+  /* Small monospace metadata badge (ids, versions, operation ids). */
+  .mono-badge {
+    @apply inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[10px] leading-none;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+  }
+  /* Semantic status pill with dot. */
+  .status-pill {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium;
+  }
+  .kbd {
+    @apply rounded border px-1 font-mono text-[10px];
+    border-color: var(--border);
+    color: var(--text-muted);
+  }
+}
+
+/* Canvas surface: base colour with a faint central nebula. */
+.canvas-surface {
+  background:
+    radial-gradient(ellipse 55% 45% at 50% 45%, var(--canvas-glow-1), transparent 70%),
+    radial-gradient(ellipse 35% 30% at 62% 58%, var(--canvas-glow-2), transparent 70%),
+    var(--canvas-base);
+}
+
+/* Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+/* React Flow */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-background-color-default: transparent;
+}
+.react-flow__background {
+  background: transparent !important;
+}
+.react-flow__node.selected,
+.react-flow__node:focus,
+.react-flow__node:focus-visible {
+  outline: none;
+}
+.react-flow__minimap {
+  background: var(--hud-bg) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 16px 40px -12px var(--shadow-color);
+}
+.react-flow__minimap-mask {
+  fill: var(--minimap-mask);
+}
+.react-flow__controls {
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  background: var(--hud-bg) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 16px 40px -12px var(--shadow-color) !important;
+}
+.react-flow__controls-button {
+  width: 30px !important;
+  height: 30px !important;
+  background: transparent !important;
+  border-bottom: 1px solid var(--border-light) !important;
+  fill: var(--text-secondary) !important;
+  color: var(--text-secondary) !important;
+  transition: background 0.15s ease;
+}
+.react-flow__controls-button:last-child {
+  border-bottom: none !important;
+}
+.react-flow__controls-button:hover {
+  background: var(--surface-hover) !important;
+  fill: var(--text-primary) !important;
+}
+.react-flow__edge-path {
+  stroke: var(--edge-stroke);
+  stroke-width: 1.75;
+  transition: stroke 0.15s ease;
+}
+.react-flow__edge:hover .react-flow__edge-path {
+  stroke: var(--edge-stroke-hover);
+}
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--accent-hover) !important;
+  stroke-width: 2.25;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+.react-flow__edge.animated .react-flow__edge-path {
+  stroke: color-mix(in srgb, var(--success) 85%, transparent);
+  stroke-dasharray: 6 6;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--success) 50%, transparent));
+}
+.react-flow__connection-path {
+  stroke: var(--accent-hover);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.react-flow__edge-text {
+  fill: var(--text-secondary) !important;
+  font-size: 10px !important;
+  font-family: var(--font-mono);
+}
+.react-flow__edge-textbg {
+  fill: var(--edge-text-bg) !important;
+}
+.react-flow__handle {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent);
+  background: var(--handle-bg);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.react-flow__handle-left:hover {
+  transform: translate(-50%, -50%) scale(1.3);
+}
+.react-flow__handle-right:hover {
+  transform: translate(50%, -50%) scale(1.3);
+}
+.react-flow__handle:hover {
+  background: var(--accent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.react-flow__handle.connectingfrom,
+.react-flow__handle.valid {
+  background: var(--accent-hover);
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.45), 0 10px 40px var(--shadow-color); }
+  70% { box-shadow: 0 0 0 10px rgba(96, 165, 250, 0), 0 10px 40px var(--shadow-color); }
+  100% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0), 0 10px 40px var(--shadow-color); }
+}
+.status-running {
+  animation: pulse-ring 1.4s ease-out infinite;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up {
+  animation: fade-up 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes slide-in-left {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.animate-slide-in-left {
+  animation: slide-in-left 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Execution console timeline: data "flows" down the connector into the step that is running. */
+@keyframes run-flow {
+  from { background-position: 0 0; }
+  to { background-position: 0 24px; }
+}
+.run-connector-flow {
+  background-image: linear-gradient(180deg, var(--success) 0%, var(--st-running) 50%, var(--success) 100%);
+  background-size: 2px 24px;
+  animation: run-flow 0.9s linear infinite;
+}
+/* The step the run is on breathes; the active part of the progress bar moves. */
+@keyframes run-step-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+.run-step-active {
+  animation: run-step-pulse 1.6s ease-in-out infinite;
+}
+@keyframes run-stripes {
+  from { background-position: 0 0; }
+  to { background-position: 16px 0; }
+}
+.run-progress-active {
+  background-color: var(--st-running);
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.35) 25%, transparent 25%, transparent 50%,
+      rgba(255, 255, 255, 0.35) 50%, rgba(255, 255, 255, 0.35) 75%, transparent 75%, transparent);
+  background-size: 16px 16px;
+  animation: run-stripes 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-running,
+  .animate-fade-up,
+  .animate-slide-in-left,
+  .run-connector-flow,
+  .run-step-active,
+  .run-progress-active {
+    animation: none;
+  }
+}
